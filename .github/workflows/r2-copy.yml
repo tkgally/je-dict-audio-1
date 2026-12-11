@@ -1,0 +1,44 @@
+# Copies this repository's MP3s to the Cloudflare R2 bucket "tkgje-audio", in a folder named
+# after the repository, after every push to main. Only new or changed files are uploaded, and
+# nothing is ever deleted from the bucket. Skipped until the three R2 secrets are set.
+name: Copy MP3s to Cloudflare R2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2-copy
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+    steps:
+      - name: Check out
+        if: ${{ env.R2_ACCESS_KEY_ID != '' }}
+        uses: actions/checkout@v4
+
+      - name: Install rclone
+        if: ${{ env.R2_ACCESS_KEY_ID != '' }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone && rclone version | head -1
+
+      - name: Copy new and changed MP3s to R2
+        if: ${{ env.R2_ACCESS_KEY_ID != '' }}
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+        run: |
+          rclone copy . "r2:tkgje-audio/${{ github.event.repository.name }}" \
+            --include "*.mp3" --checksum --fast-list --transfers 32 --checkers 32 \
+            --stats 60s --stats-one-line --stats-log-level NOTICE
