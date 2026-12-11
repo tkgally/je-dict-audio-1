@@ -27,7 +27,9 @@ jobs:
 
       - name: Install rclone
         if: ${{ env.R2_ACCESS_KEY_ID != '' }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone && rclone version | head -1
+        run: |
+          curl -fsSL -o rclone.deb https://downloads.rclone.org/rclone-current-linux-amd64.deb
+          sudo dpkg -i rclone.deb && rm rclone.deb && rclone version | head -1
 
       - name: Copy new and changed MP3s to R2
         if: ${{ env.R2_ACCESS_KEY_ID != '' }}
@@ -41,4 +43,6 @@ jobs:
         run: |
           rclone copy . "r2:tkgje-audio/${{ github.event.repository.name }}" \
             --include "*.mp3" --checksum --fast-list --transfers 32 --checkers 32 \
-            --stats 60s --stats-one-line --stats-log-level NOTICE
+            --stats 60s --stats-log-level NOTICE
+          echo "In the bucket now:"
+          rclone size "r2:tkgje-audio/${{ github.event.repository.name }}" --fast-list
